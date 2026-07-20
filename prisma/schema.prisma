@@ -1,0 +1,158 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String     @id @default(cuid())
+  email         String     @unique
+  name          String?
+  passwordHash  String
+  role          String     @default("owner") // owner | manager | client | agency
+  createdAt     DateTime   @default(now())
+  businesses    Business[]
+  sessions      Session[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Business {
+  id            String        @id @default(cuid())
+  ownerId       String
+  name          String
+  category      String
+  description   String?
+  website       String?
+  phone         String?
+  addressLine   String?
+  city          String?
+  region        String?
+  postalCode    String?
+  country       String        @default("US")
+  latitude      Float?
+  longitude     Float?
+  serviceRadius Int?          // miles
+  yearsInBusiness Int?
+  uniqueSellingPoints String?
+  services      String?       // comma-separated
+  createdAt     DateTime      @default(now())
+  owner         User          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  keywords      Keyword[]
+  reviews       Review[]
+  citations     Citation[]
+  audits        GbpAudit[]
+  competitors   Competitor[]
+  rankings      Ranking[]
+  keywordStrategies KeywordStrategy[]
+}
+
+model Keyword {
+  id              String     @id @default(cuid())
+  businessId      String
+  phrase          String
+  type            String     // short_tail | medium_tail | long_tail
+  intent          String     // transactional | informational | navigational | commercial
+  searchVolume    Int?
+  difficulty      Int?       // 0-100
+  cpc             Float?
+  opportunityScore Int?      // 0-100
+  tier            Int?       // 1=quick win, 2=core, 3=long-term, 4=supporting
+  reasoning       String?
+  status          String     @default("suggested") // suggested | tracking | archived
+  source          String     @default("ai") // ai | manual | competitor_gap
+  createdAt       DateTime   @default(now())
+  business        Business   @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  rankings        Ranking[]
+}
+
+model Ranking {
+  id          String   @id @default(cuid())
+  keywordId   String
+  businessId  String
+  position    Int
+  serpFeature String?  // local_pack | organic | featured_snippet
+  device      String   @default("desktop")
+  locationLabel String?
+  capturedAt  DateTime @default(now())
+  keyword     Keyword  @relation(fields: [keywordId], references: [id], onDelete: Cascade)
+  business    Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+}
+
+model Review {
+  id          String   @id @default(cuid())
+  businessId  String
+  platform    String   // google | yelp | facebook | trustpilot
+  authorName  String
+  rating      Int
+  text        String
+  sentiment   String?  // positive | neutral | negative
+  responded   Boolean  @default(false)
+  responseText String?
+  reviewedAt  DateTime
+  createdAt   DateTime @default(now())
+  business    Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+}
+
+model Citation {
+  id          String   @id @default(cuid())
+  businessId  String
+  directory   String
+  url         String?
+  napName     String?
+  napAddress  String?
+  napPhone    String?
+  napWebsite  String?
+  consistent  Boolean  @default(true)
+  authority   Int?     // 0-100
+  status      String   @default("found") // found | missing | inconsistent
+  tier        Int      @default(2)
+  lastCheckedAt DateTime @default(now())
+  business    Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+}
+
+model GbpAudit {
+  id              String   @id @default(cuid())
+  businessId      String
+  completenessScore Int
+  categoryScore   Int
+  photosScore     Int
+  reviewsScore    Int
+  postsScore      Int
+  qaScore         Int
+  attributesScore Int
+  findingsJson    String   // JSON blob of issues + recommendations
+  createdAt       DateTime @default(now())
+  business        Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+}
+
+model Competitor {
+  id          String   @id @default(cuid())
+  businessId  String
+  name        String
+  website     String?
+  rating      Float?
+  reviewCount Int?
+  rank        Int?
+  notes       String?
+  createdAt   DateTime @default(now())
+  business    Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+}
+
+model KeywordStrategy {
+  id          String   @id @default(cuid())
+  businessId  String
+  summary     String
+  payloadJson String   // full AI strategy output
+  createdAt   DateTime @default(now())
+  business    Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+}
